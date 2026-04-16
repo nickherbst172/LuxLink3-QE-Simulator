@@ -1,0 +1,37 @@
+import serial
+import time
+import binascii
+
+# Setup - Match your COM port from the Arduino IDE
+arduino_port = "COM3" 
+ser = serial.Serial(arduino_port, 9600, timeout=1)
+
+bit_stream = ""
+print("--- LuxLink2: Quantum Key Distribution Generator ---")
+print("Awaiting manual collapse events from hardware...")
+
+try:
+    while True:
+        if ser.in_waiting > 0:
+            line = ser.readline().decode('utf-8').strip()
+            
+            # Look for the collapse value sent by Arduino
+            if "COLLAPSE:" in line:
+                bit = line.split(":")[1]
+                bit_stream += bit
+                
+                print(f"\n[EVENT] Hardware Collapse Detected: Bit {bit}")
+                print(f"Current Bitstream: {bit_stream}")
+                
+                # Every 8 bits (1 byte), show the Hexadecimal key fragment
+                if len(bit_stream) % 8 == 0:
+                    byte_val = int(bit_stream[-8:], 2)
+                    hex_val = hex(byte_val).upper()[2:].zfill(2)
+                    print(f"--- 8 Bits Collected! New Key Fragment: 0x{hex_val} ---")
+                    
+except KeyboardInterrupt:
+    print("\nSession Terminated.")
+    if len(bit_stream) >= 8:
+        # Final "Master Key" generation
+        full_hex = hex(int(bit_stream, 2)).upper()[2:]
+        print(f"FINAL ENCRYPTION KEY: {full_hex}")
